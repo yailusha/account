@@ -1,14 +1,17 @@
-import { Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { InternalAccountService } from '../internal/account/account.service';
+import { InternalAccountService } from '../../internal/account/account.service';
 import { SignInDto } from './dto/sign-in.dto';
 import { JwtDto, RefreshJwtDto } from './dto/jwt.dto';
 import { ConfigService } from '@nestjs/config';
+import { Redis } from 'ioredis';
+import { REDIS_TOKEN } from '../../config/redis/redis.constant';
 
 @Injectable()
 export class AuthService {
     config: any;
     constructor(
+        @Inject(REDIS_TOKEN) private readonly redis: Redis,
         private readonly jwtService: JwtService,
         private readonly accountServiceInternal: InternalAccountService,
         private readonly configService: ConfigService,
@@ -18,6 +21,17 @@ export class AuthService {
         const isPasswordCorrect = await this.accountServiceInternal.verification(params,);
         if (!isPasswordCorrect) {
             throw new UnauthorizedException();
+        }
+
+        let userId = await this.redis.get(params.login);
+
+        if (!userId) {
+            const users = await this.accountServiceInternal.GetUsersByFilter({
+                login: params.login,
+            });
+            userId = users.items[0].userId;
+
+            await this.redis.set(params.login, userId);
         }
 
         const users = await this.accountServiceInternal.GetUsersByFilter({ login: params.login });
@@ -33,6 +47,8 @@ export class AuthService {
             algorithm: this.config.get('JWT_ALG'),
             expiresIn: this.config.get('JWT_REFRESH_EXP'),
     });
+
+    this.redis.set(users.items[0].userId, refresh);
 
     return { 
         access,

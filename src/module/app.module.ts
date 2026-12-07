@@ -1,9 +1,21 @@
 import { Module } from '@nestjs/common';
-import { UserModule } from './user/user.module.js';
+import { AuthModule } from './auth/auth.module';
+import { AccountModule } from '../internal/account/account.module';
 import { ConfigModule } from '@nestjs/config';
-import { DatabaseModule } from './database/database.module.js';
+import { RedisModule } from '../config/redis.module';
 
 @Module({
-  imports: [UserModule, ConfigModule.forRoot(), DatabaseModule],
+  imports: [
+    AuthModule,
+    AccountModule,
+    ConfigModule.forRoot({
+      envFilePath: '.env.auth',
+      isGlobal: true,
+    }),
+    RedisModule,
+  ],
+  controllers: [],
+  providers: [],
 })
+
 export class AppModule {}

@@ -13,7 +13,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import GetUserFilterDto from './dto/get-users-filter.dto';
 import { UserDto } from './dto/user.dto';
-import { SignInDto } from '../../auth/dto/sign-in.dto';
+import { SignInDto } from '../auth/dto/sign-in.dto';
 
 @Controller('user')
 export class UserController {
