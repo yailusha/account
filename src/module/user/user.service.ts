@@ -1,16 +1,21 @@
 import * as crypto from 'crypto';
 import * as argon from 'argon2';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRepository } from './user.repository';
 import GetUserFilterDto from './dto/get-users-filter.dto';
 import { UserDto } from './dto/user.dto';
-import { SignInDto } from '../../auth/dto/sign-in.dto';
+import { SignInDto } from '../auth/dto/sign-in.dto';
+import { REDIS_TOKEN } from '../../config/redis/redis.constant';
+import Redis from 'ioredis';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) { }
+  constructor(
+    @Inject(REDIS_TOKEN) private readonly redis: Redis,
+    private readonly userRepository: UserRepository,
+  ) {}
 
   async create(user: CreateUserDto): Promise<void> {
     const userExist = await this.userRepository.checkExistUser({
@@ -23,7 +28,6 @@ export class UserService {
     }
 
     const salt = crypto.randomBytes(32);
-
     const hash = await argon.hash(user.password, { salt });
 
     await this.userRepository.createUser({
@@ -47,7 +51,15 @@ export class UserService {
     return this.userRepository.updateUser({ userId: id, ...updateUserDto });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    const user = await this.userRepository.findById(id);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    await this.redis.del(user.login);
+
     return this.userRepository.deleteUser(id);
   }
 
