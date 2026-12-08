@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DeepPartial, Repository } from 'typeorm';
+import { DeepPartial, EntityManager, Repository } from 'typeorm';
 import { TransactionEntity } from './entities/transaction.entity';
 import { FindTransactionParams } from './transaction.types';
 
@@ -13,8 +13,13 @@ export class TransactionRepository {
 
     async createTransaction(
         entity: DeepPartial<TransactionEntity>,
+        manager?: EntityManager,
     ): Promise<TransactionEntity> {
-        return this.repository.save(entity);
+        const repository = manager
+            ? manager.getRepository(TransactionEntity)
+            : this.repository;
+
+        return repository.save(entity);
     }
 
     async findById(id: string): Promise<TransactionEntity | null> {
