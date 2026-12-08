@@ -1,10 +1,8 @@
-import { kill } from 'process';
 import * as dotenv from 'dotenv';
 import { RedisModuleOptions } from './redis/redis.interface';
 
-const ENV_FILE = process.env.NODE_ENV === 'auth'
-    ? '.env.auth'
-    : '.env';
+const ENV_FILE =
+    process.env.APP_SERVICE === 'account' ? '.env' : '.env.auth';
 
 dotenv.config({ path: ENV_FILE, override: true });
 
@@ -14,9 +12,8 @@ export const redisOptionsModuleFactory = (): RedisModuleOptions => {
             host: process.env.REDIS_HOST,
             port: +process.env.REDIS_PORT!,
             password: process.env.REDIS_PASSWORD,
-            retryStrategy: () => {
-                kill(process.pid, 'SITGERM');
-            }
+            retryStrategy: (attempt: number): number =>
+                Math.min(attempt * 500, 5000),
         }
     };
 

@@ -31,6 +31,11 @@ export class UserController {
     return this.userService.findAll(getUserFilterDto);
   }
 
+  @Get('/verification')
+  verification(@Query() dto: SignInDto): Promise<boolean> {
+    return this.userService.verification(dto);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.userService.findOne(id);
@@ -44,10 +49,5 @@ export class UserController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.userService.remove(id);
-  }
-
-  @Get('/verification')
-  verification(@Query() dto: SignInDto): Promise<boolean> {
-    return this.userService.verification(dto);
   }
 }

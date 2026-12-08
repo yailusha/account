@@ -70,6 +70,6 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
-    return argon.verify(password, user.passwordHash);
+      return argon.verify(user.passwordHash, password);
   }
 }

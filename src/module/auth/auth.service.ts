@@ -9,7 +9,6 @@ import { REDIS_TOKEN } from '../../config/redis/redis.constant';
 
 @Injectable()
 export class AuthService {
-    config: any;
     constructor(
         @Inject(REDIS_TOKEN) private readonly redis: Redis,
         private readonly jwtService: JwtService,
@@ -38,14 +37,14 @@ export class AuthService {
 
         const payload = { login: params.login, userId: users.items[0].userId };
         const access = this.jwtService.sign(payload, {
-            secret: this.config.get('JWT_ACCESS_SECRET'),
-            algorithm: this.config.get('JWT_ALG'),
-            expiresIn: this.config.get('JWT_ACCESS_EXP'),
+            secret: this.configService.get('JWT_ACCESS_SECRET'),
+            algorithm: this.configService.get('JWT_ALG'),
+            expiresIn: this.configService.get('JWT_ACCESS_EXP'),
         });
         const refresh = this.jwtService.sign(payload, {
-            secret: this.config.get('JWT_REFRESH_SECRET'),
-            algorithm: this.config.get('JWT_ALG'),
-            expiresIn: this.config.get('JWT_REFRESH_EXP'),
+            secret: this.configService.get('JWT_REFRESH_SECRET'),
+            algorithm: this.configService.get('JWT_ALG'),
+            expiresIn: this.configService.get('JWT_REFRESH_EXP'),
     });
 
     this.redis.set(users.items[0].userId, refresh);
@@ -64,8 +63,8 @@ export class AuthService {
 
         try {
             jwtPayload = this.jwtService.verify(params.refresh, {
-                secret: this.config.get('JWT_REFRESH_SECRET'),
-                algorithms: [this.config.get('JWT_ALG')],
+                secret: this.configService.get('JWT_REFRESH_SECRET'),
+                algorithms: ['HS256'],
             });
         } catch (error: unknown) {
             throw new UnauthorizedException();
@@ -77,20 +76,20 @@ export class AuthService {
             },
         );
 
-        if (users.length) { 
+        if (!users.length) { 
             throw new NotFoundException('user not found');
         }
 
         const payload = { login: users[0].login, userId: users[0].userId };
         const access = this.jwtService.sign(payload, {
-            secret: this.config.get('JWT_ACCESS_SECRET'),
-            algorithm: this.config.get('JWT_ALG'),
-            expiresIn: this.config.get('JWT_ACCESS_EXP'),
+            secret: this.configService.get('JWT_ACCESS_SECRET'),
+            algorithm: 'HS256',
+            expiresIn: this.configService.get('JWT_ACCESS_EXP'),
         });
         const refresh = this.jwtService.sign(payload, {
-            secret: this.config.get('JWT_REFRESH_SECRET'),
-            algorithm: this.config.get('JWT_ALG'),
-            expiresIn: this.config.get('JWT_REFRESH_EXP'),
+            secret: this.configService.get('JWT_REFRESH_SECRET'),
+            algorithm: 'HS256',
+            expiresIn: this.configService.get('JWT_REFRESH_EXP'),
         });
         return { access, refresh };
     }

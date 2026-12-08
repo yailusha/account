@@ -1,21 +1,21 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from './auth/auth.module';
-import { AccountModule } from '../internal/account/account.module';
 import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module';
+import { AccountModule as InternalAccountModule } from '../internal/account/account.module';
+import { UserModule } from './user/user.module';
 import { RedisModule } from '../config/redis.module';
 
-@Module({
-  imports: [
-    AuthModule,
-    AccountModule,
-    ConfigModule.forRoot({
-      envFilePath: '.env.auth',
-      isGlobal: true,
-    }),
-    RedisModule,
-  ],
-  controllers: [],
-  providers: [],
-})
+const isAccount = process.env.APP_SERVICE === 'account';
 
-export class AppModule {}
+@Module({
+    imports: [
+        ConfigModule.forRoot({
+            envFilePath: isAccount ? '.env' : '.env.auth',
+            isGlobal: true,
+        }),
+        ...(isAccount
+            ? [UserModule, RedisModule]
+            : [AuthModule, InternalAccountModule, RedisModule]),
+    ],
+})
+export class AppModule { }

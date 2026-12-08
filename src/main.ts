@@ -13,7 +13,7 @@ async function bootstrap() {
     .setTitle(`${config.get('SERVICE_NAME')} microservice`)
     .setDescription('API Documentation')
     .addServer(
-      `http://${config.get('HTTP_HOST')}:${config.get('HTTP_PORT')}${config.get('HTTP_PREFIX')}`,
+        `http://${config.get('HTTP_HOST')}:${config.get('HTTP_PORT')}`,
     )
     .build();
 
