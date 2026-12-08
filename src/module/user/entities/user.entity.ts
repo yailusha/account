@@ -43,4 +43,18 @@ export class UserEntity {
     comment: 'Соль пароля',
   })
   passwordSalt: string;
+
+  @Column('varchar', {
+    comment: 'Баланс пользователя',
+    nullable: false,
+    default: '0',
+  })
+  balance: string;
+
+  @Column('boolean', {
+    comment: 'Был ли удален аккаунт',
+    nullable: true,
+    default: false,
+  })
+  isDeleted: boolean;
 }

@@ -1,7 +1,7 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from './entities/user.entity';
 import { DeepPartial, Repository, SelectQueryBuilder } from 'typeorm';
-import { FindUserParams, CheckExistUserParams } from './user.types';
+import { FindUserParams, CheckExistUserParams, ChangeBalanceParams } from './user.types';
 
 export class UserRepository {
   constructor(
@@ -31,7 +31,7 @@ export class UserRepository {
   }
 
   async deleteUser(id: string): Promise<void> {
-    await this.userRepository.delete({ userId: id });
+    await this.userRepository.update({ userId: id }, { isDeleted: true});
   }
 
   async checkExistUser(
@@ -73,6 +73,11 @@ export class UserRepository {
   }
 
   async findByLogin(login: string): Promise<UserEntity | null> {
-    return this.userRepository.findOneBy({ login });
+    return this.userRepository.findOneBy({ login, isDeleted: false });
+  }
+
+  async changeBalance(params: ChangeBalanceParams): Promise<void> {
+    const { userId, balance } = params;
+    await this.userRepository.update({ userId }, { balance });
   }
 }
