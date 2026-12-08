@@ -10,7 +10,6 @@ export class TransactionEntity extends AbstractEntity {
     @Column('varchar', { nullable: false })
     userId: string;
 
-    // Сумма хранится в копейках, например "15000" — это 150 рублей.
     @Column('varchar', { nullable: false })
     amount: string;
 
