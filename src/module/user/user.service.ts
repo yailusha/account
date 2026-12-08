@@ -9,6 +9,8 @@ import { UserDto } from './dto/user.dto';
 import { SignInDto } from '../auth/dto/sign-in.dto';
 import { REDIS_TOKEN } from '../../config/redis/redis.constant';
 import Redis from 'ioredis';
+import { ChangeBalanceDto } from './dto/change-balance.dto';
+import { TransactionType } from './user.types';
 
 @Injectable()
 export class UserService {
@@ -71,5 +73,31 @@ export class UserService {
     }
 
       return argon.verify(user.passwordHash, password);
+   }
+
+  async changeBalance(params: ChangeBalanceDto): Promise<void> {
+    const { userId, amount, transactionType } = params;
+    const user = await this.userRepository.findById(userId);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    let newBalance: number;
+
+    if (transactionType === TransactionType.DEPOSIT) {
+      newBalance = Number(user.balance) + Number(amount);
+    } else {
+      newBalance = Number(user.balance) - Number(amount);
+    }
+
+    if (newBalance < 0) {
+      throw new ConflictException('Insufficient funds');
+    }
+
+    await this.userRepository.changeBalance({
+      userId,
+      balance: newBalance.toString(),
+    });
   }
 }

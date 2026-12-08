@@ -14,6 +14,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import GetUserFilterDto from './dto/get-users-filter.dto';
 import { UserDto } from './dto/user.dto';
 import { SignInDto } from '../auth/dto/sign-in.dto';
+import { ChangeBalanceDto } from './dto/change-balance.dto';
 
 @Controller('user')
 export class UserController {
@@ -50,4 +51,9 @@ export class UserController {
   remove(@Param('id') id: string) {
     return this.userService.remove(id);
   }
+
+  @Post('/balance')
+   balance(@Body() dto: ChangeBalanceDto): Promise<void> {
+     return this.userService.changeBalance(dto);
+   }
 }
