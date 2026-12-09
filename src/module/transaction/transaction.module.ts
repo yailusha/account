@@ -6,6 +6,7 @@ import { TransactionRepository } from './transaction.repository';
 import { TransactionService } from './transaction.service';
 import { AccountModule } from '../../internal/account/account.module';
 import { KafkaModule } from '../../config/kafka/kafka.module';
+import { TransactionKafkaController } from './transaction.kafka-controller';
 
 @Module({
     imports: [
@@ -13,7 +14,10 @@ import { KafkaModule } from '../../config/kafka/kafka.module';
         AccountModule,
         KafkaModule,
     ],
-    controllers: [TransactionController],
+    controllers: [
+        TransactionController,
+        TransactionKafkaController,
+    ],
     providers: [TransactionRepository, TransactionService],
 })
 export class TransactionModule { }
