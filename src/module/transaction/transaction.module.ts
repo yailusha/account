@@ -4,12 +4,12 @@ import { TransactionController } from './transaction.controller';
 import { TransactionEntity } from './entities/transaction.entity';
 import { TransactionRepository } from './transaction.repository';
 import { TransactionService } from './transaction.service';
-import { InternalAccountService } from '../../internal/account/account.service';
+import { AccountModule } from '../../internal/account/account.module';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([TransactionEntity]),
-        InternalAccountService,
+        AccountModule,
     ],
     controllers: [TransactionController],
     providers: [TransactionRepository, TransactionService],

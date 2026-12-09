@@ -9,7 +9,7 @@ import { databaseOptions } from './database.config.js';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => databaseOptions(config),
+        useFactory: (config: ConfigService) => databaseOptions(config),
     }),
   ],
 })

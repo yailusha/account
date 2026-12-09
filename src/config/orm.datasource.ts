@@ -28,6 +28,6 @@ export default new DataSource({
     synchronize: false,
     entities: isTransaction ? [TransactionEntity] : [UserEntity],
   migrations: isTransaction ? transactionMigrations : accountMigrations,
-  migrationsRun: true,
-  migrationsTableName: process.env.DATABASE_MIGRATIONS_TABLE_NAME,
+  migrationsRun: false,
+  migrationsTableName: 'migrations',
 });

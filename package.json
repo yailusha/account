@@ -6,6 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "start:transaction": "set \"APP_SERVICE=transaction\" && nest start",
     "start:account": "set \"APP_SERVICE=account\" && nest start",
     "prebuild": "rimraf dist tsconfig.build.tsbuildinfo",
     "build": "nest build",

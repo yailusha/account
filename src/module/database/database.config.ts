@@ -14,7 +14,7 @@ export const databaseOptions = (
   database: config.get('DB_DATABASE'),
   logging: config.get('DB_LOGGING') == true,
   synchronize: false,
-  migrationsRun: true,
+  migrationsRun: false,
   migrationsTableName: config.get('DB_MIGRATIONS_TABLE_NAME'),
   migrations,
   autoLoadEntities: true,

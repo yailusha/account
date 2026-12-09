@@ -2,7 +2,11 @@ import * as dotenv from 'dotenv';
 import { RedisModuleOptions } from './redis/redis.interface';
 
 const ENV_FILE =
-    process.env.APP_SERVICE === 'account' ? '.env' : '.env.auth';
+    process.env.APP_SERVICE === 'transaction'
+        ? '.env.transaction'
+        : process.env.APP_SERVICE === 'account'
+            ? '.env'
+            : '.env.auth';
 
 dotenv.config({ path: ENV_FILE, override: true });
 
