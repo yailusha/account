@@ -6,10 +6,16 @@ import { UserEntity } from './entities/user.entity';
 import { DatabaseModule } from '../database/database.module';
 import { UserRepository } from './user.repository';
 import { RedisModule } from '../../config/redis.module';
+import { KafkaModule } from '../../config/kafka/kafka.module';
 
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserEntity]), DatabaseModule, RedisModule],
+  imports: [
+      TypeOrmModule.forFeature([UserEntity]),
+      DatabaseModule,
+      RedisModule,
+      KafkaModule,
+  ],
   controllers: [UserController],
   providers: [UserService, UserRepository],
 })
