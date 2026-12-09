@@ -10,17 +10,31 @@ import { GetTransactionsFilterDto } from './dto/get-transactions-filter.dto';
 import { TransactionDto } from './dto/transaction.dto';
 import { TransactionType } from './transaction.types';
 import { TransactionEntity } from './entities/transaction.entity';
+import { InternalAccountService } from '../../internal/account/account.service';
 
 @Injectable()
 export class TransactionService {
     constructor(
         private readonly transactionRepository: TransactionRepository,
         @InjectDataSource() private readonly dataSource: DataSource,
+        private readonly internalAccountService: InternalAccountService,
     ) { }
 
     async create(params: CreateTransactionDto): Promise<void> {
         const { userId, amount, transactionType, recipient } = params;
 
+        if (
+            transactionType === TransactionType.TRANSFER &&
+            recipient
+        ) {
+            return this.createTransferTransaction(params);
+        }
+
+        await this.internalAccountService.changeBalance({
+            userId,
+            transactionType,
+            amount,
+        });
 
         await this.transactionRepository.createTransaction({
             userId,
@@ -29,7 +43,7 @@ export class TransactionService {
         });
     }
 
-    private async createTransfer(
+    private async createTransferTransaction(
         params: CreateTransactionDto,
     ): Promise<void> {
         const { userId, amount, transactionType, recipient } = params;
@@ -49,6 +63,12 @@ export class TransactionService {
                 queryRunner.manager,
             );
 
+            await this.internalAccountService.changeBalance({
+                userId,
+                transactionType: TransactionType.WITHDRAWL,
+                amount,
+            });
+
             await this.transactionRepository.createTransaction(
                 {
                     userId: recipient,
@@ -57,6 +77,12 @@ export class TransactionService {
                 },
                 queryRunner.manager,
             );
+
+            await this.internalAccountService.changeBalance({
+                userId: recipient!,
+                transactionType: TransactionType.DEPOSIT,
+                amount,
+            });
 
             await queryRunner.commitTransaction();
         } catch (error: unknown) {

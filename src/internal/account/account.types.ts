@@ -1,3 +1,5 @@
+import { TransactionType } from '../../module/transaction/transaction.types';
+
 export type VerificationParams = {
   login: string;
   password: string;
@@ -28,3 +30,9 @@ export interface Account {
     middleName: string;
     password: string;
 }
+
+export type ChangeBalanceParams = {
+    userId: string;
+    amount: string;
+    transactionType: TransactionType;
+};

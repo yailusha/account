@@ -6,6 +6,7 @@ import {
     GetUsersResponse,
     VerificatonParams,
 } from './account.types';
+import { ChangeBalanceParams } from './account.types';
 
 @Injectable()
 export class InternalAccountService {
@@ -30,5 +31,10 @@ export class InternalAccountService {
         const res = await this.httpService.axiosRef.get(url, { params });
 
         return res.data;
+    }
+
+    async changeBalance(params: ChangeBalanceParams): Promise<void> {
+        const url = `${this.config.get('ACCOUNT_URL')}/user/balance`;
+        await this.httpService.axiosRef.post(url, params);
     }
 }
