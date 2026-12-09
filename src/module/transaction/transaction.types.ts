@@ -11,6 +11,7 @@ export type FindTransactionParams = {
     type?: TransactionType;
     take?: number;
     skip?: number;
+    status?: TransactionStatus;
 };
 
 export enum TransactionStatus {

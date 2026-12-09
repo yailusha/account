@@ -9,6 +9,7 @@ import {
     Min,
 } from 'class-validator';
 import { TransactionType } from '../transaction.types';
+import { TransactionStatus } from '../transaction.types';
 
 export class GetTransactionsFilterDto {
     @ApiPropertyOptional({ type: [String] })
@@ -62,4 +63,13 @@ export class GetTransactionsFilterDto {
     @Min(0)
     @Expose()
     skip?: number;
+
+    @ApiPropertyOptional({
+        description: 'Статус транзакции',
+        enum: TransactionStatus,
+    })
+    @Expose()
+    @IsOptional()
+    @IsEnum(TransactionStatus)
+    status?: TransactionStatus;
 }
