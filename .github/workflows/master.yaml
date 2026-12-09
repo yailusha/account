@@ -1,0 +1,10 @@
+name: Account
+
+on: workflow_dispatch
+
+jobs:
+  stage_dev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: hello
+        run: echo Hello
