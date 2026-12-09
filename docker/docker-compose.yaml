@@ -84,7 +84,7 @@ services:
       - redis-network
 
   account:
-    image: account-app:chapter5
+    image: salfetka80/account-app:chapter5
     container_name: account-app
     env_file: 
       - ../.env
@@ -104,7 +104,7 @@ services:
       - redis-network
   
   transaction:
-    image: account-app:chapter5
+    image: salfetka80/account-app:chapter5
     container_name: transaction-app
     env_file:
       - ../.env.transaction
@@ -124,7 +124,7 @@ services:
       - redis-network
 
   auth:
-    image: account-app:chapter5
+    image: salfetka80/account-app:chapter5
     container_name: auth-app
     env_file:
       - ../.env.auth
