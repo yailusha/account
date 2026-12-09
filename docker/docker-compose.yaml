@@ -83,6 +83,27 @@ services:
     networks:
       - redis-network
 
+  account:
+    image: account-app:chapter5
+    container_name: account-app
+    env_file: 
+      - ../.env
+    environment:
+      APP_SERVICE: account
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      KAFKA_CLIENT_BROKERS: kafka:9092
+    ports:
+      - "9000:9000"
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - redis-network
+
+
 volumes:
   postgres_data:
     driver: local
