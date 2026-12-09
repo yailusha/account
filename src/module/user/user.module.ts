@@ -7,6 +7,7 @@ import { DatabaseModule } from '../database/database.module';
 import { UserRepository } from './user.repository';
 import { RedisModule } from '../../config/redis.module';
 import { KafkaModule } from '../../config/kafka/kafka.module';
+import { UserKafkaController } from './user.kafka-controller';
 
 
 @Module({
@@ -16,7 +17,7 @@ import { KafkaModule } from '../../config/kafka/kafka.module';
       RedisModule,
       KafkaModule,
   ],
-  controllers: [UserController],
+  controllers: [UserController, UserKafkaController],
   providers: [UserService, UserRepository],
 })
 export class UserModule {}

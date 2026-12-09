@@ -10,13 +10,16 @@ import { SignInDto } from '../auth/dto/sign-in.dto';
 import { REDIS_TOKEN } from '../../config/redis/redis.constant';
 import Redis from 'ioredis';
 import { ChangeBalanceDto } from './dto/change-balance.dto';
-import { TransactionType } from './user.types';
+import { BalanceChangedStatus, EventBalanceChangedData, EventNameEnum, TransactionType } from './user.types';
+import { KafkaService } from '../../config/kafka/kafka.service';
+import { EventTransactionSavedData } from '../transaction/transaction.types';
 
 @Injectable()
 export class UserService {
   constructor(
     @Inject(REDIS_TOKEN) private readonly redis: Redis,
     private readonly userRepository: UserRepository,
+    private readonly kafkaService: KafkaService,
   ) {}
 
   async create(user: CreateUserDto): Promise<void> {
@@ -99,5 +102,54 @@ export class UserService {
       userId,
       balance: newBalance.toString(),
     });
+  }
+
+  async changeBalanceFromEvent(
+    params: EventTransactionSavedData,
+  ): Promise<void> {
+    const { userId, amount, transactionType, transactionId } = params;
+    let status = BalanceChangedStatus.COMPLETED;
+
+    try {
+      const user = await this.userRepository.findById(userId);
+
+      if (!user) {
+        throw new NotFoundException('User not found');    
+      }
+
+      const currentBalance = Number(user.balance);
+      const operationAmount = Number(amount);
+
+      let newBalance = currentBalance;
+
+      if (transactionType === TransactionType.DEPOSIT) {
+        newBalance = currentBalance + operationAmount;
+      }
+
+      if (transactionType === TransactionType.WITHDRAWL) {
+        newBalance = currentBalance - operationAmount;
+      }
+
+      if (newBalance < 0) {
+        throw new ConflictException('Insufficient funds');
+      }
+
+      await this.userRepository.changeBalance({
+        userId,
+        balance: newBalance.toString(),
+      });
+      } catch {
+        status = BalanceChangedStatus.FAILED;
+      }
+
+      const data: EventBalanceChangedData = {
+        transactionId,
+        status,
+      };
+
+      await this.kafkaService.produce({
+        eventName: EventNameEnum.BalanceChanged,
+        data,
+      });
   }
 }
