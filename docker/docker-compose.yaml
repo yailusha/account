@@ -2,28 +2,28 @@ services:
   postgres:
     image: postgres:latest
     container_name: account_db
-    ports: [ "5132:5432" ]
-    env_file: [ .env ]
+    ports: ["5132:5432"]
+    env_file: [.env]
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
     restart: unless-stopped
     networks:
       - redis-network
-  
+
   redis:
     container_name: book-redis
     platform: linux/x86_64
     image: redis:7-alpine
     command: redis-server --requirepass ${REDIS_PASSWORD}
     ports:
-      - 6379:6379
-    networks: 
+      - "6379:6379"
+    networks:
       - redis-network
-    env_file: [ .env ]
+    env_file: [.env]
     volumes:
       - redis_data:/data
-  
+
   redis_commander:
     container_name: book-redis-commander
     image: rediscommander/redis-commander:latest
@@ -34,53 +34,61 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-    ports: [ "29094:8081" ]
+    ports: ["29094:8081"]
     networks:
       - redis-network
-    env_file: [ .env ]
-  
-volumes: 
+    env_file: [.env]
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.9.11
+    container_name: account-kafka-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "22181:2181"
+    networks:
+      - redis-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.9.11
+    container_name: account-kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "29092:29092"
+    networks:
+      - redis-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: account-kafka-ui
+    depends_on:
+      - zookeeper
+      - kafka
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    ports:
+      - "29093:8080"
+    networks:
+      - redis-network
+
+volumes:
   postgres_data:
     driver: local
-  redis_data: 
+  redis_data:
     driver: local
+
 networks:
   redis-network:
     driver: bridge
-
-zookeeper:
-  image: confluentinc/cp-zookeeper:latest
-  container_name: account-kafka-zookeeper
-  environment:
-    ZOOKEEPER_CLIENT_PORT: 2181
-    ZOOKEEPER_TICK_TIME: 2000
-  ports:
-    - "22181:2181"
-
-kafka:
-  image: confluentinc/cp-kafka:latest
-  container_name: account-kafka
-  depends_on:
-    - zookeeper
-  environment:
-    KAFKA_BROKER_ID: 1
-    KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-    KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
-    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-    KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-  ports:
-    - "29092:29092"
-
-kafka-ui:
-  image: provectuslabs/kafka-ui:latest
-  container_name: account-kafka-ui
-  depends_on:
-    - zookeeper
-    - kafka
-  environment:
-    KAFKA_CLUSTERS_0_NAME: local
-    KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
-    KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
-  ports:
-    - "29093:8080"
