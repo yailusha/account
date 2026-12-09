@@ -8,9 +8,17 @@ import { TransactionRepository } from './transaction.repository';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { GetTransactionsFilterDto } from './dto/get-transactions-filter.dto';
 import { TransactionDto } from './dto/transaction.dto';
-import { TransactionType } from './transaction.types';
 import { TransactionEntity } from './entities/transaction.entity';
 import { InternalAccountService } from '../../internal/account/account.service';
+import { KafkaService } from '../../config/kafka/kafka.service';
+import {
+    BalanceChangedStatus,
+    EventBalanceChangedData,
+    EventNameEnum,
+    EventTransactionSavedData,
+    TransactionStatus,
+    TransactionType,
+} from './transaction.types';
 
 @Injectable()
 export class TransactionService {
@@ -18,81 +26,76 @@ export class TransactionService {
         private readonly transactionRepository: TransactionRepository,
         @InjectDataSource() private readonly dataSource: DataSource,
         private readonly internalAccountService: InternalAccountService,
+        private readonly kafkaService: KafkaService,
     ) { }
 
     async create(params: CreateTransactionDto): Promise<void> {
         const { userId, amount, transactionType, recipient } = params;
 
-        if (
-            transactionType === TransactionType.TRANSFER &&
-            recipient
-        ) {
+        if (transactionType === TransactionType.TRANSFER && recipient) {
             return this.createTransferTransaction(params);
         }
 
-        await this.internalAccountService.changeBalance({
-            userId,
-            transactionType,
-            amount,
-        });
-
-        await this.transactionRepository.createTransaction({
+        const transaction = await this.transactionRepository.createTransaction({
             userId,
             amount,
             type: transactionType,
+        });
+
+        const data: EventTransactionSavedData = {
+            userId,
+            amount,
+            transactionId: transaction.id,
+            transactionType,
+        };
+
+        await this.kafkaService.produce({
+            eventName: EventNameEnum.TransactionSaved,
+            data,
         });
     }
 
     private async createTransferTransaction(
         params: CreateTransactionDto,
     ): Promise<void> {
-        const { userId, amount, transactionType, recipient } = params;
+        const { userId, amount, transactionType } = params;
+        const recipient = params.recipient!;
 
-        const queryRunner = this.dataSource.createQueryRunner();
-        await queryRunner.connect();
+        const withdrawal = await this.transactionRepository.createTransaction({
+            userId,
+            amount: `-${amount}`,
+            type: transactionType,
+        });
 
-        try {
-            await queryRunner.startTransaction('READ COMMITTED');
+        const withdrawalData: EventTransactionSavedData = {
+            userId,
+            amount,
+            transactionId: withdrawal.id,
+            transactionType: TransactionType.WITHDRAWL,
+        };
 
-            await this.transactionRepository.createTransaction(
-                {
-                    userId,
-                    amount: `-${amount}`,
-                    type: transactionType,
-                },
-                queryRunner.manager,
-            );
+        await this.kafkaService.produce({
+            eventName: EventNameEnum.TransactionSaved,
+            data: withdrawalData,
+        });
 
-            await this.internalAccountService.changeBalance({
-                userId,
-                transactionType: TransactionType.WITHDRAWL,
-                amount,
-            });
+        const deposit = await this.transactionRepository.createTransaction({
+            userId: recipient,
+            amount,
+            type: transactionType,
+        });
 
-            await this.transactionRepository.createTransaction(
-                {
-                    userId: recipient,
-                    amount,
-                    type: transactionType,
-                },
-                queryRunner.manager,
-            );
+        const depositData: EventTransactionSavedData = {
+            userId: recipient,
+            amount,
+            transactionId: deposit.id,
+            transactionType: TransactionType.DEPOSIT,
+        };
 
-            await this.internalAccountService.changeBalance({
-                userId: recipient!,
-                transactionType: TransactionType.DEPOSIT,
-                amount,
-            });
-
-            await queryRunner.commitTransaction();
-        } catch (error: unknown) {
-            if (queryRunner.isTransactionActive) {
-                await queryRunner.rollbackTransaction();
-            }
-            throw error;
-        } finally {
-            await queryRunner.release();
-        }
+        await this.kafkaService.produce({
+            eventName: EventNameEnum.TransactionSaved,
+            data: depositData,
+        });
     }
 
     async getTransaction(id: string): Promise<TransactionDto> {
@@ -123,5 +126,19 @@ export class TransactionService {
             amount: transaction.amount,
             type: transaction.type,
         };
+    }
+
+    async updateStatus(params: EventBalanceChangedData): Promise<void> {
+        const { transactionId, status } = params;
+
+        const transactionStatus =
+            status === BalanceChangedStatus.FAILED
+                ? TransactionStatus.FAILED
+                : TransactionStatus.COMPLETED;
+
+        await this.transactionRepository.updateStatus(
+            transactionId,
+            transactionStatus,
+        );
     }
 }
