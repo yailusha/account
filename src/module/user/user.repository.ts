@@ -19,13 +19,6 @@ export class UserRepository {
     return this.userRepository.findOneBy({ userId });
   }
 
-  async findAndCount(
-    params: FindUserParams,
-  ): Promise<{ items: UserEntity[]; total: number }> {
-    const [items, total] = await this.qb(params).getManyAndCount();
-    return { items, total };
-  }
-
   async updateUser(params: DeepPartial<UserEntity>): Promise<void> {
     await this.userRepository.update({ userId: params.userId }, params);
   }
@@ -45,32 +38,44 @@ export class UserRepository {
     const result = await query.getOne();
     return result ? true : false;
   }
-  qb(
-    params: FindUserParams = {},
-    alias = 'user',
-  ): SelectQueryBuilder<UserEntity> {
-    const query = this.userRepository.createQueryBuilder(alias);
+    private qb(
+        params: FindUserParams = {},
+        alias = 'user',
+    ): SelectQueryBuilder<UserEntity> {
+        const query = this.userRepository.createQueryBuilder(alias);
+        const phones = params.phones == null
+            ? []
+            : Array.isArray(params.phones)
+                ? params.phones
+                : [params.phones];
 
-    if (params?.userIds?.length) {
-      query.andWhere(`${alias}.userId in (:...userIds)`, {
-        userIds: params.userIds,
-      });
-    }
-    if (params?.phones?.length) {
-      query.andWhere(`${alias}.phone in (:...phones)`, {
-        phones: params.phones,
-      });
+        if (params.userIds?.length) {
+            query.andWhere(`${alias}.userId IN (:...userIds)`, {
+                userIds: params.userIds,
+            });
+        }
+
+        if (phones.length) {
+            query.andWhere(`${alias}.phone IN (:...phones)`, { phones });
+        }
+
+        if (params.take !== undefined) {
+            query.take(params.take);
+        }
+
+        if (params.skip !== undefined) {
+            query.skip(params.skip);
+        }
+
+        return query;
     }
 
-    // Paginate
-    if (params.take) {
-      query.take(params.take);
+    async findAndCount(
+        params: FindUserParams = {},
+    ): Promise<{ items: UserEntity[]; total: number }> {
+        const [items, total] = await this.qb(params).getManyAndCount();
+        return { items, total };
     }
-    if (params.skip) {
-      query.skip(params.skip);
-    }
-    return query;
-  }
 
   async findByLogin(login: string): Promise<UserEntity | null> {
     return this.userRepository.findOneBy({ login, isDeleted: false });

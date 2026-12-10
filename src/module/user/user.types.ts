@@ -1,6 +1,6 @@
 export type FindUserParams = {
-  userIds?: string[];
-  phones?: string[];
+  userIds?: string[] | string;
+  phones?: string[] | string;
   take?: number;
   skip?: number;
 };
