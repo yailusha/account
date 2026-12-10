@@ -1,10 +1,25 @@
 name: Account
 
-on: workflow_dispatch
+on: [workflow_dispatch, push]
 
 jobs:
   stage_dev:
     runs-on: ubuntu-latest
     steps:
-      - name: hello
-        run: echo Hello
+      - name: Get code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Unit tests
+        run: yarn test --runInBand
+
+      - name: Build
+        run: yarn build

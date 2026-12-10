@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:latest
+    image: postgres:18
     container_name: account_db
     ports: ["5132:5432"]
     env_file: [.env]
@@ -80,6 +80,63 @@ services:
       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
     ports:
       - "29093:8080"
+    networks:
+      - redis-network
+
+  account:
+    image: salfetka80/account-app:chapter5
+    container_name: account-app
+    env_file: 
+      - ../.env
+    environment:
+      APP_SERVICE: account
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      KAFKA_CLIENT_BROKERS: kafka:9092
+    ports:
+      - "9000:9000"
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - redis-network
+  
+  transaction:
+    image: salfetka80/account-app:chapter5-transaction-filter
+    container_name: transaction-app
+    env_file:
+      - ../.env.transaction
+    environment:
+      APP_SERVICE: transaction
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      KAFKA_CLIENT_BROKERS: kafka:9092
+      ACCOUNT_URL: http://account:9000/api/account
+    ports:
+      - "9002:9002"
+    depends_on:
+      - postgres
+      - kafka
+      - account
+    networks:
+      - redis-network
+
+  auth:
+    image: salfetka80/account-app:chapter5
+    container_name: auth-app
+    env_file:
+      - ../.env.auth
+    environment:
+      APP_SERVICE: auth
+      REDIS_HOST: redis
+      ACCOUNT_URL: http://account:9000/api/account
+    ports:
+      - "9001:9001"
+    depends_on:
+      - redis
+      - account
     networks:
       - redis-network
 

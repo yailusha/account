@@ -5,9 +5,9 @@ export enum TransactionType {
 }
 
 export type FindTransactionParams = {
-    userIds?: string[];
-    ids?: string[];
-    amounts?: string[];
+    userIds?: string[] | string;
+    ids?: string[] | string;
+    amounts?: string[] | string;
     type?: TransactionType;
     take?: number;
     skip?: number;
@@ -34,7 +34,7 @@ export type EventTransactionSavedData = {
 
 export type EventBalanceChangedData = {
     transactionId: string;
-    status: string;
+    status: BalanceChangedStatus;
 };
 
 export enum EventNameEnum {

@@ -35,15 +35,27 @@ export class TransactionRepository {
         const query = this.repository.createQueryBuilder('transaction');
 
         if (userIds?.length) {
-            query.andWhere('transaction.userId IN (:...userIds)', { userIds });
+            if (Array.isArray(userIds)) {
+                query.andWhere('transaction.userId IN (:...userIds)', { userIds })
+            } else {
+                query.andWhere('transaction.userId = :userId', { userId: userIds });
+            }
         }
 
         if (ids?.length) {
-            query.andWhere('transaction.id IN (:...ids)', { ids });
+            if (Array.isArray(ids)) {
+                query.andWhere('transaction.id IN (:...ids)', { ids })
+            } else {
+                query.andWhere('transaction.id = :id', { id: ids });
+            }
         }
 
         if (amounts?.length) {
-            query.andWhere('transaction.amount IN (:...amounts)', { amounts });
+            if (Array.isArray(amounts)) {
+                query.andWhere('transaction.amount IN (:...amounts)', { amounts })
+            } else {
+                query.andWhere('transaction.amount = :amount', { amount: amounts });
+            }
         }
 
         if (type) {
@@ -62,11 +74,17 @@ export class TransactionRepository {
             query.andWhere('transaction.status = :status', { status });
         }
 
+        console.log('QUERY_DEBUG', JSON.stringify(query.getQueryAndParameters()));
         const [items, total] = await query.getManyAndCount();
         return { items, total };
     }
 
     async updateStatus(id: string, status: TransactionStatus): Promise<void> {
         await this.repository.update({ id }, { status });
+    }
+
+
+    async findBySourceTransactionId(sourceTransactionId: string): Promise<TransactionEntity | null> {
+        return this.repository.createQueryBuilder('transaction').where('transaction.sourceTransactionId = :sourceTransactionId', { sourceTransactionId }).getOne();
     }
 }

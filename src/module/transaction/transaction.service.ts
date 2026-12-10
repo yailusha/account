@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
@@ -32,7 +33,15 @@ export class TransactionService {
     async create(params: CreateTransactionDto): Promise<void> {
         const { userId, amount, transactionType, recipient } = params;
 
-        if (transactionType === TransactionType.TRANSFER && recipient) {
+        if (transactionType === TransactionType.TRANSFER) {
+            if (!recipient) {
+                throw new BadRequestException('Recipient is required for transfer transactions');
+            }
+
+            if (recipient === userId) {
+                throw new BadRequestException('Cannot transfer to the same user');
+            }
+
             return this.createTransferTransaction(params);
         }
 
@@ -58,43 +67,24 @@ export class TransactionService {
     private async createTransferTransaction(
         params: CreateTransactionDto,
     ): Promise<void> {
-        const { userId, amount, transactionType } = params;
-        const recipient = params.recipient!;
+        const { userId, amount } = params;
+        const recipientId = params.recipient!;
 
         const withdrawal = await this.transactionRepository.createTransaction({
             userId,
-            amount: `-${amount}`,
-            type: transactionType,
+            amount: '-' + amount,
+            type: TransactionType.WITHDRAWL,
+            recipientId,
         });
-
-        const withdrawalData: EventTransactionSavedData = {
-            userId,
-            amount,
-            transactionId: withdrawal.id,
-            transactionType: TransactionType.WITHDRAWL,
-        };
 
         await this.kafkaService.produce({
             eventName: EventNameEnum.TransactionSaved,
-            data: withdrawalData,
-        });
-
-        const deposit = await this.transactionRepository.createTransaction({
-            userId: recipient,
-            amount,
-            type: transactionType,
-        });
-
-        const depositData: EventTransactionSavedData = {
-            userId: recipient,
-            amount,
-            transactionId: deposit.id,
-            transactionType: TransactionType.DEPOSIT,
-        };
-
-        await this.kafkaService.produce({
-            eventName: EventNameEnum.TransactionSaved,
-            data: depositData,
+            data: {
+                userId,
+                amount,
+                transactionId: withdrawal.id,
+                transactionType: TransactionType.WITHDRAWL,
+            },
         });
     }
 
@@ -130,15 +120,56 @@ export class TransactionService {
 
     async updateStatus(params: EventBalanceChangedData): Promise<void> {
         const { transactionId, status } = params;
+        const transaction = await this.transactionRepository.findById(transactionId);
+
+        if (!transaction) {
+            throw new NotFoundException('Transaction not found');
+        }
 
         const transactionStatus =
-            status === BalanceChangedStatus.FAILED
-                ? TransactionStatus.FAILED
-                : TransactionStatus.COMPLETED;
+            status === BalanceChangedStatus.COMPLETED
+                ? TransactionStatus.COMPLETED
+                : TransactionStatus.FAILED;
 
         await this.transactionRepository.updateStatus(
             transactionId,
             transactionStatus,
         );
+
+        if (
+            transactionStatus !== TransactionStatus.COMPLETED ||
+            transaction.type !== TransactionType.WITHDRAWL ||
+            !transaction.recipientId
+        ) {
+            return;
+        }
+
+        const existingDeposit =
+            await this.transactionRepository.findBySourceTransactionId(transaction.id);
+
+        if (existingDeposit) {
+            return;
+        }
+
+        const deposit = await this.transactionRepository.createTransaction({
+            userId: transaction.recipientId,
+            amount: transaction.amount.startsWith('-')
+                ? transaction.amount.slice(1)
+                : transaction.amount,
+            type: TransactionType.DEPOSIT,
+            sourceTransactionId: transaction.id,
+        });
+
+        const depositData: EventTransactionSavedData = {
+            userId: deposit.userId,
+            amount: deposit.amount,
+            transactionId: deposit.id,
+            transactionType: TransactionType.DEPOSIT,
+        };
+
+        await this.kafkaService.produce({
+            eventName: EventNameEnum.TransactionSaved,
+            data: depositData,
+        });
     }
 }
