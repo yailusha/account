@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
 import * as argon from 'argon2';
-import { Inject, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, ConflictException, Injectable, NotFoundException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRepository } from './user.repository';
@@ -88,11 +88,25 @@ export class UserService {
 
     let newBalance: number;
 
-    if (transactionType === TransactionType.DEPOSIT) {
-      newBalance = Number(user.balance) + Number(amount);
-    } else {
-      newBalance = Number(user.balance) - Number(amount);
+    const currentBalance = Number(user.balance);
+    const operationAmount = Number(amount);
+
+    if (!Number.isFinite(currentBalance)) {
+      throw new InternalServerErrorException('Stored balance is not a valid number');
     }
+
+    if (!Number.isFinite(operationAmount) || operationAmount <= 0) {
+      throw new BadRequestException('Amount must be a positive number');
+    }
+
+    if (transactionType === TransactionType.DEPOSIT) {
+      newBalance = currentBalance + operationAmount;
+    } else if (transactionType === TransactionType.WITHDRAWL) {
+      newBalance = currentBalance - operationAmount;
+    } else {
+        throw new BadRequestException('Invalid transaction type');
+    }
+
 
     if (newBalance < 0) {
       throw new ConflictException('Insufficient funds');
@@ -121,6 +135,14 @@ export class UserService {
       const operationAmount = Number(amount);
 
       let newBalance = currentBalance;
+
+      if (!Number.isFinite(currentBalance)) {
+        throw new InternalServerErrorException('Stored balance is not a valid number');
+      }
+
+      if (!Number.isFinite(operationAmount) || operationAmount <= 0) {
+        throw new BadRequestException('Amount must be a positive number');
+      }
 
       if (transactionType === TransactionType.DEPOSIT) {
         newBalance = currentBalance + operationAmount;

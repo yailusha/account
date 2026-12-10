@@ -35,7 +35,7 @@ spec:
           envFrom:
             - secretRef:
                 name: transaction-env
-          image: salfetka80/account-app:chapter5
+          image: salfetka80/account-app:chapter5-transaction-filter5
           name: transaction-app
           ports:
             - containerPort: 9002

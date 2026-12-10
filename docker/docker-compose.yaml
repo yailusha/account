@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:latest
+    image: postgres:18
     container_name: account_db
     ports: ["5132:5432"]
     env_file: [.env]
@@ -104,7 +104,7 @@ services:
       - redis-network
   
   transaction:
-    image: salfetka80/account-app:chapter5
+    image: salfetka80/account-app:chapter5-transaction-filter
     container_name: transaction-app
     env_file:
       - ../.env.transaction

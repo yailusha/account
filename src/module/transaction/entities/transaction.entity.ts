@@ -1,8 +1,8 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { AbstractEntity } from '../../database/abstract.entity';
-import { TransactionStatus } from '../transaction.types';
-import { TransactionType } from '../transaction.types';
+import { TransactionStatus, TransactionType } from '../transaction.types';
 
+@Index('UQ_transaction_source_transaction_id', ['sourceTransactionId'], { unique: true })
 @Entity({ name: 'transaction' })
 export class TransactionEntity extends AbstractEntity {
     @PrimaryGeneratedColumn('uuid', { name: 'transaction_id' })
@@ -30,4 +30,10 @@ export class TransactionEntity extends AbstractEntity {
         default: TransactionStatus.INPROGRESS,
     })
     status?: TransactionStatus;
+
+    @Column('varchar', { name: 'recipient_id', nullable: true })
+    recipientId?: string;
+
+    @Column('varchar', { name: 'source_transaction_id', nullable: true })
+    sourceTransactionId?: string;
 }

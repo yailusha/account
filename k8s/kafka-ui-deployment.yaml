@@ -23,7 +23,7 @@ spec:
       containers:
         - env:
             - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
-              value: kafka:9092
+              value: kafka.default.svc.cluster.local:9092
             - name: KAFKA_CLUSTERS_0_NAME
               value: local
             - name: KAFKA_CLUSTERS_0_ZOOKEEPER
