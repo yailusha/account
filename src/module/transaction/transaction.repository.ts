@@ -85,6 +85,6 @@ export class TransactionRepository {
 
 
     async findBySourceTransactionId(sourceTransactionId: string): Promise<TransactionEntity | null> {
-        return this.repository.createQueryBuilder('transaction').where('transaction.sourceTransactionId = :sourceTransactionId', { sourceTransactionId }).getOne();У 
+        return this.repository.createQueryBuilder('transaction').where('transaction.sourceTransactionId = :sourceTransactionId', { sourceTransactionId }).getOne();
     }
 }
