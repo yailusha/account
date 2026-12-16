@@ -11,38 +11,84 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: yarn
-
       - name: Enable Yarn
         run: corepack enable && corepack prepare yarn@1.22.22 --activate
-
       - name: Install dependencies
         run: yarn install --frozen-lockfile
-
       - name: Run tests
         run: yarn test --runInBand
-
       - name: Build
         run: yarn build
 
+  cross-service-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Build service image
+        run: docker build -t account-e2e:local .
+      - name: Start infrastructure
+        run: |
+          docker compose -f docker/docker-compose.e2e.yaml up -d --wait postgres redis
+          docker compose -f docker/docker-compose.e2e.yaml up -d zookeeper kafka
+          for attempt in {1..60}; do
+            if docker compose -f docker/docker-compose.e2e.yaml exec -T kafka kafka-topics --bootstrap-server kafka:9092 --list; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Create databases and run migrations
+        run: |
+          docker compose -f docker/docker-compose.e2e.yaml exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE DATABASE "transaction-db"'
+          docker compose -f docker/docker-compose.e2e.yaml run --rm --no-deps account node node_modules/typeorm/cli.js -d dist/config/orm.datasource.js migration:run
+          docker compose -f docker/docker-compose.e2e.yaml run --rm --no-deps transaction node node_modules/typeorm/cli.js -d dist/config/orm.datasource.js migration:run
+      - name: Start application services
+        run: docker compose -f docker/docker-compose.e2e.yaml up -d account transaction auth
+      - name: Test full user lifecycle
+        id: e2e
+        run: node --test test/cross-service.e2e.mjs
+      - name: Show result in workflow summary
+        if: always()
+        run: |
+          if [ "${{ steps.e2e.outcome }}" = "success" ]; then
+            echo '### Cross-service E2E: passed' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '### Cross-service E2E: failed' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo 'Create user → login → deposit → transfer → verify balances → delete users' >> "$GITHUB_STEP_SUMMARY"
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.e2e.yaml logs --no-color --tail=200
+      - name: Stop services
+        if: always()
+        run: docker compose -f docker/docker-compose.e2e.yaml down -v --remove-orphans
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, cross-service-e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
       - name: Login to Docker Hub
-        if: github.event_name == 'push'
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Build and push image
-        if: github.event_name == 'push'
         uses: docker/build-push-action@v7
         with:
           context: .

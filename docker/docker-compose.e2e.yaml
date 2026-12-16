@@ -1,0 +1,127 @@
+name: account-e2e
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: e2e-password
+      POSTGRES_DB: account-db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d account-db"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "e2e-redis"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "e2e-redis", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.9.11
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.9.11
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+
+  account:
+    image: account-e2e:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      APP_SERVICE: account
+      SERVICE_NAME: account
+      NODE_ENV: test
+      HTTP_PORT: "9000"
+      HTTP_HOST: localhost
+      HTTP_PREFIX: /api/account
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: account-db
+      DB_USERNAME: postgres
+      DB_PASSWORD: e2e-password
+      DB_MIGRATIONS_TABLE_NAME: migrations
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: e2e-redis
+      KAFKA_CLIENT_ID: account
+      KAFKA_CONSUMER_GROUP_ID: account-e2e
+      KAFKA_CLIENT_BROKERS: kafka:9092
+    ports:
+      - "19000:9000"
+
+  transaction:
+    image: account-e2e:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      account:
+        condition: service_started
+    environment:
+      APP_SERVICE: transaction
+      SERVICE_NAME: transaction
+      NODE_ENV: test
+      HTTP_PORT: "9002"
+      HTTP_HOST: localhost
+      HTTP_PREFIX: /api/transaction
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: transaction-db
+      DB_USERNAME: postgres
+      DB_PASSWORD: e2e-password
+      DB_MIGRATIONS_TABLE_NAME: migrations
+      KAFKA_CLIENT_ID: transaction
+      KAFKA_CONSUMER_GROUP_ID: transaction-e2e
+      KAFKA_CLIENT_BROKERS: kafka:9092
+      ACCOUNT_URL: http://account:9000/api/account
+    ports:
+      - "19002:9002"
+
+  auth:
+    image: account-e2e:local
+    depends_on:
+      redis:
+        condition: service_healthy
+      account:
+        condition: service_started
+    environment:
+      APP_SERVICE: auth
+      SERVICE_NAME: auth
+      NODE_ENV: test
+      HTTP_PORT: "9001"
+      HTTP_HOST: localhost
+      HTTP_PREFIX: /api/auth
+      ACCOUNT_URL: http://account:9000/api/account
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: e2e-redis
+      JWT_ALG: HS256
+      JWT_ACCESS_SECRET: e2e-access-secret
+      JWT_ACCESS_EXP: 1h
+      JWT_REFRESH_SECRET: e2e-refresh-secret
+      JWT_REFRESH_EXP: 24h
+    ports:
+      - "19001:9001"
